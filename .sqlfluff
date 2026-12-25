@@ -1,0 +1,33 @@
+# SQL style rules, checked in CI. Run `sqlfluff fix models tests` to apply them.
+[sqlfluff]
+templater = dbt
+dialect = duckdb
+max_line_length = 120
+exclude_rules =
+    # aligned "as" columns are easier to read; don't collapse them
+    layout.spacing,
+    # column order in a table is meaningful; don't reorder it
+    structure.column_order,
+    # "select *" from a CTE is fine
+    ambiguous.column_count
+
+[sqlfluff:templater:dbt]
+project_dir = .
+profiles_dir = .
+profile = portfolio
+target = dev
+
+# Everything lower-case: keywords, functions, names.
+[sqlfluff:rules:capitalisation.keywords]
+capitalisation_policy = lower
+[sqlfluff:rules:capitalisation.functions]
+extended_capitalisation_policy = lower
+[sqlfluff:rules:capitalisation.identifiers]
+extended_capitalisation_policy = lower
+[sqlfluff:rules:capitalisation.literals]
+capitalisation_policy = lower
+[sqlfluff:rules:capitalisation.types]
+extended_capitalisation_policy = lower
+
+[sqlfluff:rules:references.keywords]
+ignore_words = plan, region, channel, priority, category, outcome, share

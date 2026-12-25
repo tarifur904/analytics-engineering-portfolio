@@ -1,0 +1,8 @@
+version: 2
+
+# Everything in this project belongs to one team. "private" models can only be
+# used by models in this group; outsiders must use the public models.
+groups:
+  - name: customer_experience
+    owner:
+      name: Tarifur Rahman

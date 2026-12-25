@@ -1,0 +1,5 @@
+dbt-core>=1.11,<1.12
+dbt-duckdb>=1.11,<1.12
+# SQL style checks
+sqlfluff>=4.0,<5
+sqlfluff-templater-dbt>=4.0,<5

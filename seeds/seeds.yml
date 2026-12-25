@@ -1,0 +1,31 @@
+version: 2
+
+# The raw exports, exactly as received from the support tool and billing system.
+# Every column is loaded as text: cleaning and typing happen in staging, so a
+# bad value gets flagged there instead of breaking the load.
+
+seeds:
+  - name: raw_customers
+    description: Customer accounts. Messy plan names, placeholder regions, old duplicate copies.
+    config:
+      column_types: {customer_id: varchar, primary_email: varchar, plan: varchar, region: varchar, signup_at: varchar, updated_at: varchar}
+
+  - name: raw_tickets
+    description: Support tickets. Four date formats, channel spellings ("e-mail"), priority codes (P1-P4).
+    config:
+      column_types: {ticket_id: varchar, requester_email: varchar, created_at: varchar, channel: varchar, priority: varchar, category: varchar}
+
+  - name: raw_ticket_events
+    description: Replies and status changes per ticket. The export duplicates some rows.
+    config:
+      column_types: {event_id: varchar, ticket_id: varchar, event_type: varchar, event_at: varchar}
+
+  - name: raw_csat_responses
+    description: Satisfaction scores (1-5) stored as text ("4", "4.0", " 3", "five").
+    config:
+      column_types: {ticket_id: varchar, responded_at: varchar, score: varchar}
+
+  - name: raw_subscription_events
+    description: Subscription starts and cancellations ("canceled" and "cancelled").
+    config:
+      column_types: {customer_id: varchar, event_type: varchar, event_at: varchar}

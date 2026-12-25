@@ -1,0 +1,10 @@
+# The warehouse is DuckDB: a free database in a single local file, so anyone can
+# run the project with no account. The models would run on BigQuery or Snowflake
+# with small changes to a few date functions.
+portfolio:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: portfolio.duckdb
+      threads: 4

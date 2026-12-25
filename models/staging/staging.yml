@@ -1,0 +1,67 @@
+version: 2
+
+# Checks run on the rows that passed cleaning (dq_issue is null).
+models:
+  - name: stg_customers
+    description: Every raw customer row, cleaned. Contains email (personal data), so it stays private.
+    columns:
+      - name: customer_id
+        data_tests:
+          - not_null
+          - unique:
+              config: {where: "dq_issue is null"}
+      - name: region
+        data_tests:
+          - accepted_values:
+              arguments: {values: [NA, EU, APAC]}
+      - name: dq_issue
+        description: Why the row can't be used (null = fine).
+        data_tests:
+          - accepted_values:
+              arguments: {values: [unreadable_date, unknown_plan, older_copy]}
+
+  - name: stg_tickets
+    description: Every raw ticket row, cleaned, with unusable rows flagged.
+    columns:
+      - name: ticket_id
+        data_tests: [unique, not_null]
+      - name: channel
+        data_tests:
+          - accepted_values:
+              arguments: {values: [email, chat, phone]}
+              config: {where: "dq_issue is null"}
+      - name: dq_issue
+        data_tests:
+          - accepted_values:
+              arguments: {values: [unreadable_date, unknown_channel, unknown_priority]}
+
+  - name: stg_ticket_events
+    description: Every raw ticket event, cleaned, with export duplicates flagged.
+    columns:
+      - name: event_id
+        data_tests: [unique, not_null]
+      - name: event_type
+        data_tests:
+          - accepted_values:
+              arguments: {values: [agent_reply, customer_reply, solved, reopened]}
+
+  - name: stg_csat_responses
+    description: Satisfaction scores read from text, with unreadable ones flagged.
+    columns:
+      - name: ticket_id
+        data_tests: [unique, not_null]
+      - name: csat_score
+        data_tests:
+          - accepted_values:
+              arguments: {values: [1, 2, 3, 4, 5]}
+              config: {where: "dq_issue is null"}
+
+  - name: stg_subscription_events
+    description: Subscription starts and cancellations.
+    columns:
+      - name: event_type
+        data_tests:
+          - accepted_values:
+              arguments: {values: [started, cancelled]}
+      - name: event_at
+        data_tests: [not_null]

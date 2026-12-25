@@ -1,0 +1,43 @@
+version: 2
+
+# PUBLIC tables: the only ones other people may use.
+# The contract locks every column's name and type: if the SQL changes them,
+# the build fails. Changing a contract also needs a human-approved label in CI.
+
+models:
+  - name: tickets
+    description: One row per usable support ticket.
+    columns:
+      - {name: ticket_id, data_type: varchar, description: Ticket ID., constraints: [{type: not_null}], data_tests: [unique]}
+      - {name: customer_id, data_type: varchar, description: Customer ID (null for guests).}
+      - {name: created_at, data_type: timestamp, description: When the ticket was opened (UTC).}
+      - {name: channel, data_type: varchar, description: email, chat or phone.}
+      - {name: priority, data_type: varchar, description: low, normal, high or urgent.}
+      - {name: category, data_type: varchar, description: Contact reason.}
+      - {name: first_reply_minutes, data_type: double, description: Minutes until the first agent reply.}
+      - {name: is_fast_reply, data_type: boolean, description: First reply within 60 minutes.}
+      - {name: resolution_minutes, data_type: double, description: Minutes until solved.}
+      - {name: was_reopened, data_type: boolean, description: Reopened after being solved.}
+      - {name: csat_score, data_type: integer, description: Satisfaction 1-5 (null if not answered).}
+
+  - name: customers
+    description: Customer data that's safe to share. No email; dates rounded to the month.
+    columns:
+      - {name: customer_id, data_type: varchar, description: Customer ID., constraints: [{type: not_null}], data_tests: [unique]}
+      - {name: plan, data_type: varchar, description: basic, plus or premium.}
+      - {name: region, data_type: varchar, description: NA, EU, APAC or UNKNOWN.}
+      - {name: signup_month, data_type: date, description: Month the customer signed up.}
+      - {name: is_cancelled, data_type: boolean, description: Has cancelled.}
+      - {name: cancelled_month, data_type: date, description: Month they cancelled, if they did.}
+      - {name: ticket_count, data_type: bigint, description: Number of support tickets.}
+
+  - name: weekly_scorecard
+    description: Weekly support numbers. Excludes the last, incomplete week.
+    columns:
+      - {name: week_start, data_type: date, description: Monday of the week., constraints: [{type: not_null}], data_tests: [unique]}
+      - {name: tickets, data_type: bigint, description: Tickets opened.}
+      - {name: median_first_reply_minutes, data_type: double, description: Typical minutes to first reply.}
+      - {name: fast_reply_rate, data_type: double, description: Share answered within 60 minutes.}
+      - {name: reopen_rate, data_type: double, description: Share reopened after being solved.}
+      - {name: csat_response_rate, data_type: double, description: Share with a satisfaction score.}
+      - {name: avg_csat_score, data_type: double, description: Average score of those who answered.}

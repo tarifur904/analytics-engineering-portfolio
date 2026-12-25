@@ -1,0 +1,45 @@
+version: 2
+
+models:
+  - name: fct_tickets
+    description: One row per usable ticket, with reply speed, resolution and satisfaction.
+    columns:
+      - name: ticket_id
+        data_tests: [unique, not_null]
+      - name: customer_id
+        description: Null for guests (email matches no customer).
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_customers'), field: customer_id}
+
+  - name: dim_customers
+    description: One row per customer, with cancellation date.
+    columns:
+      - name: customer_id
+        data_tests: [unique, not_null]
+
+  - name: churn_cohort
+    description: Each customer's first ticket, whether it got a fast reply, and whether they churned.
+    columns:
+      - name: customer_id
+        data_tests: [unique, not_null]
+      - name: is_fast_reply
+        data_tests: [not_null]
+      - name: churned
+        data_tests: [not_null]
+
+  - name: churn_reply_effect
+    description: >
+      The answer: churn difference (percentage points) between fast- and slow-reply customers,
+      compared naively and within the same ticket priority. Negative = fast replies help.
+    columns:
+      - name: comparison
+        data_tests:
+          - unique
+          - accepted_values:
+              arguments: {values: [naive, same_priority]}
+      - name: effect_points
+        data_tests: [not_null]
+
+  - name: data_quality
+    description: Raw rows received per table, and how many were used or flagged (and why).

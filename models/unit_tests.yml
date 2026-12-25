@@ -1,0 +1,93 @@
+version: 2
+
+# Unit tests: feed a model a few hand-made rows and check the exact output.
+# They test the LOGIC, including tricky cases the real data may not contain.
+
+unit_tests:
+
+  - name: dates_in_any_format_become_the_same_date
+    model: stg_tickets
+    given:
+      - input: ref('raw_tickets')
+        rows:
+          - {ticket_id: T1, requester_email: a@b.com, created_at: "2025-08-31T03:13:47Z", channel: chat, priority: low, category: bug}
+          - {ticket_id: T2, requester_email: a@b.com, created_at: "2025-08-31 03:13:47", channel: chat, priority: low, category: bug}
+          - {ticket_id: T3, requester_email: a@b.com, created_at: "08/31/2025 03:13:47", channel: chat, priority: low, category: bug}
+          - {ticket_id: T4, requester_email: a@b.com, created_at: "1756610027", channel: chat, priority: low, category: bug}
+          - {ticket_id: T5, requester_email: a@b.com, created_at: "31/08/2025 03:13:47", channel: chat, priority: low, category: bug}
+          - {ticket_id: T6, requester_email: a@b.com, created_at: "N/A", channel: chat, priority: low, category: bug}
+    expect:
+      rows:
+        - {ticket_id: T1, created_at: "2025-08-31 03:13:47", dq_issue: null}
+        - {ticket_id: T2, created_at: "2025-08-31 03:13:47", dq_issue: null}
+        - {ticket_id: T3, created_at: "2025-08-31 03:13:47", dq_issue: null}
+        - {ticket_id: T4, created_at: "2025-08-31 03:13:47", dq_issue: null}
+        # day-first dates are ambiguous, so they're flagged instead of guessed
+        - {ticket_id: T5, created_at: null, dq_issue: unreadable_date}
+        - {ticket_id: T6, created_at: null, dq_issue: unreadable_date}
+
+  - name: different_spellings_become_one_label
+    model: stg_tickets
+    given:
+      - input: ref('raw_tickets')
+        rows:
+          - {ticket_id: T1, requester_email: " A@B.COM ", created_at: "2025-08-31T03:13:47Z", channel: "E-Mail", priority: "P1", category: "Bug"}
+          - {ticket_id: T2, requester_email: a@b.com, created_at: "2025-08-31T03:13:47Z", channel: " live chat ", priority: "HIGH", category: "bug"}
+          - {ticket_id: T3, requester_email: a@b.com, created_at: "2025-08-31T03:13:47Z", channel: "fax", priority: "low", category: "bug"}
+    expect:
+      rows:
+        - {ticket_id: T1, email: a@b.com, channel: email, priority: urgent, category: bug, dq_issue: null}
+        - {ticket_id: T2, email: a@b.com, channel: chat, priority: high, category: bug, dq_issue: null}
+        - {ticket_id: T3, email: a@b.com, channel: fax, priority: low, category: bug, dq_issue: unknown_channel}
+
+  - name: missing_values_become_null_but_NA_means_north_america
+    model: stg_customers
+    given:
+      - input: ref('raw_customers')
+        rows:
+          - {customer_id: C1, primary_email: x@y.com, plan: " Premium", region: "NA", signup_at: "2025-01-01T00:00:00Z", updated_at: "2025-02-01T00:00:00Z"}
+          - {customer_id: C2, primary_email: x@y.com, plan: "BASIC", region: "N/A", signup_at: "2025-01-01T00:00:00Z", updated_at: "2025-02-01T00:00:00Z"}
+          - {customer_id: C3, primary_email: x@y.com, plan: "plus", region: "unknown", signup_at: "2025-01-01T00:00:00Z", updated_at: "2025-02-01T00:00:00Z"}
+    expect:
+      rows:
+        - {customer_id: C1, plan: premium, region: NA}
+        - {customer_id: C2, plan: basic, region: null}
+        - {customer_id: C3, plan: plus, region: null}
+
+  - name: old_copies_and_duplicates_are_flagged_not_counted
+    model: stg_customers
+    given:
+      - input: ref('raw_customers')
+        rows:
+          - {customer_id: C1, primary_email: x@y.com, plan: basic, region: EU, signup_at: "2025-01-01T00:00:00Z", updated_at: "2025-01-01T00:00:00Z"}
+          - {customer_id: C1, primary_email: x@y.com, plan: premium, region: EU, signup_at: "2025-01-01T00:00:00Z", updated_at: "2025-03-01T00:00:00Z"}
+    expect:
+      rows:
+        - {customer_id: C1, plan: basic, dq_issue: older_copy}
+        - {customer_id: C1, plan: premium, dq_issue: null}
+
+  - name: churn_counts_cancellations_within_90_days_only
+    model: churn_cohort
+    overrides:
+      vars:
+        churn_window_days: 90
+        data_end_at: "2025-12-31 23:59:59"
+    given:
+      - input: ref('fct_tickets')
+        rows:
+          # C1 cancels on day 90: churned.  C2 cancels on day 91: not churned.
+          - {ticket_id: T1, customer_id: C1, created_at: "2025-01-01 00:00:00", first_reply_minutes: 30, is_fast_reply: true, channel: chat, priority: low, category: bug, is_weekend: false}
+          - {ticket_id: T2, customer_id: C2, created_at: "2025-01-01 00:00:00", first_reply_minutes: 300, is_fast_reply: false, channel: chat, priority: low, category: bug, is_weekend: false}
+          # C3's ticket is too recent to know yet: left out.
+          - {ticket_id: T3, customer_id: C3, created_at: "2025-12-01 00:00:00", first_reply_minutes: 30, is_fast_reply: true, channel: chat, priority: low, category: bug, is_weekend: false}
+          # C1's second ticket: only the first ticket counts.
+          - {ticket_id: T4, customer_id: C1, created_at: "2025-02-01 00:00:00", first_reply_minutes: 30, is_fast_reply: true, channel: chat, priority: low, category: bug, is_weekend: false}
+      - input: ref('dim_customers')
+        rows:
+          - {customer_id: C1, plan: basic, region: NA, signup_at: "2024-12-01 00:00:00", cancelled_at: "2025-04-01 00:00:00"}
+          - {customer_id: C2, plan: basic, region: EU, signup_at: "2024-12-01 00:00:00", cancelled_at: "2025-04-02 00:00:00"}
+          - {customer_id: C3, plan: basic, region: EU, signup_at: "2024-12-01 00:00:00", cancelled_at: null}
+    expect:
+      rows:
+        - {customer_id: C1, ticket_id: T1, churned: true}
+        - {customer_id: C2, ticket_id: T2, churned: false}

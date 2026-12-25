@@ -1,0 +1,49 @@
+name: portfolio
+version: "1.0.0"
+config-version: 2
+profile: portfolio
+
+flags:
+  send_anonymous_usage_stats: false
+
+vars:
+  fast_reply_minutes: 60        # a first reply within this many minutes counts as "fast"
+  churn_window_days: 90         # churn = cancelled within this many days of the first ticket
+  data_end_at: "2026-06-30 23:59:59"   # last moment covered by the raw data
+
+# Raw data comes in as seeds (seeds/), then three layers of models, each with
+# its own schema and access level:
+#
+#   staging  private   clean every raw row and flag the ones that can't be used
+#   marts    private   business tables built from clean rows only
+#   public   public    the tables other people may use: column contracts, no personal data
+#
+# "private" models can only be used inside the customer_experience group.
+# Anything outside it must use the public models.
+
+seeds:
+  portfolio:
+    +schema: raw
+
+# Tests belong to the same team, so they can check private tables too.
+data_tests:
+  portfolio:
+    +group: customer_experience
+
+models:
+  portfolio:
+    +group: customer_experience
+    staging:
+      +schema: staging
+      +materialized: view
+      +access: private
+    marts:
+      +schema: marts
+      +materialized: table
+      +access: private
+    public:
+      +schema: public
+      +materialized: table
+      +access: public
+      +contract:
+        enforced: true
